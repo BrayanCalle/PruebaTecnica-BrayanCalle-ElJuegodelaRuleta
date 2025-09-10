@@ -46,12 +46,12 @@ app.MapPost("/api/ruleta/spin", async (ApuestaDTO apuestaDto, ApplicationDbConte
     // Descontar la apuesta inmediatamente
     jugador.Saldo -= apuestaDto.Cantidad;
 
-    // 2. Generar el número y color ganadores
+    // 2. Generar el nï¿½mero y color ganadores
     Random rand = new Random();
     int numeroGanador = rand.Next(0, 37);
     string colorGanador = (numeroGanador == 0) ? "verde" : ((numeroGanador % 2 == 0) ? "negro" : "rojo");
 
-    // Lógica de ganancia
+    // Lï¿½gica de ganancia
     decimal ganancia = 0;
 
     // Si la apuesta es por color
@@ -73,7 +73,7 @@ app.MapPost("/api/ruleta/spin", async (ApuestaDTO apuestaDto, ApplicationDbConte
         }
     }
 
-    // Si la apuesta es a un número y color específicos
+    // Si la apuesta es a un nï¿½mero y color especï¿½ficos
     else if (apuestaDto.ApuestaNumero.HasValue && !string.IsNullOrEmpty(apuestaDto.ApuestaColor))
     {
         if (apuestaDto.ApuestaNumero.Value == numeroGanador && apuestaDto.ApuestaColor.ToLower() == colorGanador)
@@ -83,9 +83,9 @@ app.MapPost("/api/ruleta/spin", async (ApuestaDTO apuestaDto, ApplicationDbConte
         }
     }
 
-    // 3. Actualizar el saldo y guardar en la base de datos
+    // 3. Actualizar el saldo pero no guardar en la base de datos
     jugador.Saldo += ganancia;
-    await context.SaveChangesAsync();
+    //await context.SaveChangesAsync();
 
     // 4. Devolver el resultado
     var resultado = new
@@ -93,7 +93,7 @@ app.MapPost("/api/ruleta/spin", async (ApuestaDTO apuestaDto, ApplicationDbConte
         NumeroGanador = numeroGanador,
         ColorGanador = colorGanador,
         Ganancia = ganancia,
-        SaldoActual = jugador.Saldo
+        SaldoActual = jugador.Saldo // Saldo actualizado temporalmente
     };
     return Results.Ok(resultado);
 })
@@ -112,6 +112,36 @@ app.MapGet("/api/jugador/saldo/{id}", async (int id, ApplicationDbContext contex
     return Results.Ok(new { Saldo = jugador.Saldo });
 })
 .WithName("GetSaldoJugador")
+.WithOpenApi();
+
+// Endpoint para cargar el saldo de un jugador existente por nombre
+app.MapGet("/api/jugador/cargar/{nombre}", async (string nombre, ApplicationDbContext context) =>
+{
+    var jugador = await context.Jugadores.FirstOrDefaultAsync(j => j.Nombre != null && j.Nombre.ToLower() == nombre.ToLower());
+    if (jugador == null)
+    {
+        return Results.NotFound("Jugador no encontrado.");
+    }
+    return Results.Ok(new { Id = jugador.Id, Nombre = jugador.Nombre, Saldo = jugador.Saldo });
+})
+.WithName("CargarJugador")
+.WithOpenApi();
+
+// Endpoint para guardar el saldo
+app.MapPost("/api/jugador/guardar", async (JugadorGuardarDTO guardarDto, ApplicationDbContext context) =>
+{
+    var jugador = await context.Jugadores.FindAsync(guardarDto.Id);
+    if (jugador == null)
+    {
+        return Results.NotFound("Jugador no encontrado.");
+    }
+
+    jugador.Saldo = guardarDto.Saldo;
+    await context.SaveChangesAsync();
+
+    return Results.Ok("Saldo guardado exitosamente.");
+})
+.WithName("GuardarSaldo")
 .WithOpenApi();
 
 // Endpoint para listar todos los jugadores
