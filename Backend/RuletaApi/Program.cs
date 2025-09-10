@@ -1,9 +1,21 @@
+using Microsoft.EntityFrameworkCore;
+using RuletaApi;
+using RuletaApi.Models;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+
+builder.Services.AddSwaggerGen();
+
+// Agrega el contexto de la base de datos
+builder.Services.AddDbContext<ApplicationDbContext>(options =>
+{
+    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"));
+});
 
 var app = builder.Build();
 
@@ -16,29 +28,125 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
-var summaries = new[]
+// Endpoint para girar la ruleta
+app.MapPost("/api/ruleta/spin", async (ApuestaDTO apuestaDto, ApplicationDbContext context) =>
 {
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
+    // 1. Obtener el jugador y validar el saldo
+    var jugador = await context.Jugadores.FindAsync(apuestaDto.JugadorId);
+    if (jugador == null)
+    {
+        return Results.NotFound("Jugador no encontrado.");
+    }
 
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
+    if (jugador.Saldo < apuestaDto.Cantidad)
+    {
+        return Results.BadRequest("Saldo insuficiente.");
+    }
+
+    // Descontar la apuesta inmediatamente
+    jugador.Saldo -= apuestaDto.Cantidad;
+
+    // 2. Generar el número y color ganadores
+    Random rand = new Random();
+    int numeroGanador = rand.Next(0, 37);
+    string colorGanador = (numeroGanador == 0) ? "verde" : ((numeroGanador % 2 == 0) ? "negro" : "rojo");
+
+    // Lógica de ganancia
+    decimal ganancia = 0;
+
+    // Si la apuesta es por color
+    if (!string.IsNullOrEmpty(apuestaDto.ApuestaColor) && apuestaDto.ApuestaColor.ToLower() == colorGanador)
+    {
+        // Gana la mitad del monto de su apuesta.
+        ganancia = apuestaDto.Cantidad / 2;
+    }
+
+    // Si la apuesta es por pares o impares de un color
+    else if (!string.IsNullOrEmpty(apuestaDto.ApuestaParidad) && !string.IsNullOrEmpty(apuestaDto.ApuestaColor))
+    {
+        bool esPar = (numeroGanador % 2 == 0);
+        string paridadGanadora = esPar ? "par" : "impar";
+        if (apuestaDto.ApuestaParidad.ToLower() == paridadGanadora && apuestaDto.ApuestaColor.ToLower() == colorGanador)
+        {
+            // Gana un monto igual a la cantidad apostada
+            ganancia = apuestaDto.Cantidad;
+        }
+    }
+
+    // Si la apuesta es a un número y color específicos
+    else if (apuestaDto.ApuestaNumero.HasValue && !string.IsNullOrEmpty(apuestaDto.ApuestaColor))
+    {
+        if (apuestaDto.ApuestaNumero.Value == numeroGanador && apuestaDto.ApuestaColor.ToLower() == colorGanador)
+        {
+            // Gana el triple de la cantidad apostada
+            ganancia = apuestaDto.Cantidad * 3;
+        }
+    }
+
+    // 3. Actualizar el saldo y guardar en la base de datos
+    jugador.Saldo += ganancia;
+    await context.SaveChangesAsync();
+
+    // 4. Devolver el resultado
+    var resultado = new
+    {
+        NumeroGanador = numeroGanador,
+        ColorGanador = colorGanador,
+        Ganancia = ganancia,
+        SaldoActual = jugador.Saldo
+    };
+    return Results.Ok(resultado);
 })
-.WithName("GetWeatherForecast")
+.WithName("GirarRuleta")
+.WithOpenApi();
+
+// Endpoint para obtener el saldo de un jugador
+app.MapGet("/api/jugador/saldo/{id}", async (int id, ApplicationDbContext context) =>
+{
+    var jugador = await context.Jugadores.FindAsync(id);
+    if (jugador == null)
+    {
+        return Results.NotFound("Jugador no encontrado.");
+    }
+
+    return Results.Ok(new { Saldo = jugador.Saldo });
+})
+.WithName("GetSaldoJugador")
+.WithOpenApi();
+
+// Endpoint para listar todos los jugadores
+app.MapGet("/api/jugador/lista", async (ApplicationDbContext context) =>
+{
+    var jugadores = await context.Jugadores.ToListAsync();
+    return Results.Ok(jugadores);
+})
+.WithName("GetListaJugadores")
+.WithOpenApi();
+
+// Endpoint para registrar un jugador
+app.MapPost("/api/jugador/registrar", async (JugadorRegistroDTO jugadorDto, ApplicationDbContext context) =>
+{
+    // Verificar si el jugador ya existe
+    var jugadorExistente = await context.Jugadores.FirstOrDefaultAsync(j => j.Nombre != null && j.Nombre.ToLower() == (jugadorDto.Nombre ?? "").ToLower());
+    if (jugadorExistente != null)
+    {
+        return Results.Conflict("Ya existe un jugador con este nombre.");
+    }
+
+    // Crear un nuevo jugador
+    var nuevoJugador = new Jugador
+    {
+        Nombre = jugadorDto.Nombre,
+        Saldo = 1000m // Saldo inicial de 1000
+    };
+
+    // Guardar el jugador en la base de datos
+    context.Jugadores.Add(nuevoJugador);
+    await context.SaveChangesAsync();
+
+    return Results.Created($"/api/jugador/saldo/{nuevoJugador.Id}", new { Id = nuevoJugador.Id, Nombre = nuevoJugador.Nombre, Saldo = nuevoJugador.Saldo });
+})
+.WithName("RegistrarJugador")
 .WithOpenApi();
 
 app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
