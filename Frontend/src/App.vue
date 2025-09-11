@@ -6,7 +6,7 @@
         <h1>El Juego de la Ruleta</h1>
         <div class="ruleta-interactiva">
           <div class="wheel-container">
-            <canvas id="rouletteCanvas" width="300" height="300"></canvas>
+            <canvas id="rouletteCanvas" width="500" height="500"></canvas>
             <!-- El puntero se dibuja con CSS en la parte superior -->
             <div class="pointer"></div>
           </div>
@@ -52,19 +52,13 @@
 
             <p v-if="resultado.ganancia > 0" class="ganaste">
               <span v-if="apuesta.numero !== null && apuesta.color !== null">
-                ¡Ganaste ${{ resultado.ganancia }} apostando al número {{ apuesta.numero }} y al color {{ apuesta.color }}!
-              </span>
-              <span v-else-if="apuesta.numero !== null">
-                ¡Ganaste ${{ resultado.ganancia }} apostando al número {{ apuesta.numero }}!
+                ¡Ganaste ${{ resultado.ganancia - montoApuesta }} apostando al número {{ apuesta.numero }} y al color {{ apuesta.color }}!
               </span>
               <span v-else-if="apuesta.paridad !== null && apuesta.color !== null">
-                ¡Ganaste ${{ resultado.ganancia }} apostando a los {{ apuesta.paridad }} y al color {{ apuesta.color }}!
-              </span>
-              <span v-else-if="apuesta.paridad !== null">
-                ¡Ganaste ${{ resultado.ganancia }} apostando a los {{ apuesta.paridad }}!
+                ¡Ganaste ${{ resultado.ganancia - montoApuesta }} apostando a los {{ apuesta.paridad }} y al color {{ apuesta.color }}!
               </span>
               <span v-else-if="apuesta.color !== null">
-                ¡Ganaste ${{ resultado.ganancia }} apostando al color {{ apuesta.color }}!
+                ¡Ganaste ${{ resultado.ganancia - montoApuesta }} apostando al color {{ apuesta.color }}!
               </span>
             </p>
             <p v-else class="perdiste">Perdiste la apuesta.</p>
@@ -130,20 +124,15 @@ export default {
       this.drawWheel();
     },
     getSegmentosRuleta() {
-      // Definir los 37 segmentos de la ruleta (0-36) con sus colores
-      // La lista se ha reordenado para que la rotación coincida con la visual
       const segments = [
-        { number: 0, color: '#279038', textColor: 'white' },
-        { number: 32, color: '#e50914', textColor: 'white' }, { number: 15, color: '#1a1a1a', textColor: 'white' }, { number: 19, color: '#e50914', textColor: 'white' }, { number: 4, color: '#1a1a1a', textColor: 'white' },
-        { number: 21, color: '#e50914', textColor: 'white' }, { number: 2, color: '#1a1a1a', textColor: 'white' }, { number: 25, color: '#e50914', textColor: 'white' }, { number: 17, color: '#1a1a1a', textColor: 'white' },
-        { number: 34, color: '#e50914', textColor: 'white' }, { number: 6, color: '#1a1a1a', textColor: 'white' }, { number: 27, color: '#e50914', textColor: 'white' }, { number: 13, color: '#1a1a1a', textColor: 'white' },
-        { number: 36, color: '#e50914', textColor: 'white' }, { number: 11, color: '#1a1a1a', textColor: 'white' }, { number: 30, color: '#e50914', textColor: 'white' }, { number: 8, color: '#1a1a1a', textColor: 'white' },
-        { number: 23, color: '#e50914', textColor: 'white' }, { number: 10, color: '#1a1a1a', textColor: 'white' }, { number: 5, color: '#e50914', textColor: 'white' }, { number: 24, color: '#1a1a1a', textColor: 'white' },
-        { number: 16, color: '#e50914', textColor: 'white' }, { number: 33, color: '#1a1a1a', textColor: 'white' }, { number: 1, color: '#e50914', textColor: 'white' }, { number: 20, color: '#1a1a1a', textColor: 'white' },
-        { number: 14, color: '#e50914', textColor: 'white' }, { number: 31, color: '#1a1a1a', textColor: 'white' }, { number: 9, color: '#e50914', textColor: 'white' }, { number: 22, color: '#1a1a1a', textColor: 'white' },
-        { number: 18, color: '#e50914', textColor: 'white' }, { number: 29, color: '#1a1a1a', textColor: 'white' }, { number: 7, color: '#e50914', textColor: 'white' }, { number: 28, color: '#1a1a1a', textColor: 'white' },
-        { number: 12, color: '#e50914', textColor: 'white' }, { number: 35, color: '#1a1a1a', textColor: 'white' }, { number: 3, color: '#e50914', textColor: 'white' }, { number: 26, color: '#1a1a1a', textColor: 'white' }
+        { number: 0, color: '#279038', textColor: 'white' }
       ];
+
+      // Generar 36 segmentos rojos y 36 segmentos negros
+      for (let i = 1; i <= 36; i++) {
+        segments.push({ number: i, color: '#e50914', textColor: 'white' }); // Rojo
+        segments.push({ number: i, color: '#1a1a1a', textColor: 'white' }); // Negro
+      }
       return segments;
     },
     drawWheel() {
@@ -169,55 +158,49 @@ export default {
         // Draw the numbers
         ctx.save();
         ctx.fillStyle = segment.textColor;
-        ctx.font = '14px Arial'; // Tamaño de fuente más pequeño para los números
+        ctx.font = '16px Arial';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
         // Calculate the position for the text
-        const textRadius = radius * 0.75; // Adjust this value to place numbers closer or further from the center
+        const textRadius = radius * 0.8;
         const textAngle = angle + arc / 2;
         const x = radius + textRadius * Math.cos(textAngle);
         const y = radius + textRadius * Math.sin(textAngle);
 
-        // Rotate the text
+        // Translate and rotate the canvas context
         ctx.translate(x, y);
-        ctx.rotate(textAngle + Math.PI / 2); // Orient the text vertically
+        ctx.rotate(textAngle);
+        
         ctx.fillText(segment.number, 0, 0);
         ctx.restore();
       });
     },
-    spinToNumber(winningNumber, duration) {
+    spinToNumber(winningNumber, winningColor, duration) {
       return new Promise(resolve => {
         const { segments } = this.ruleta;
         const totalSegments = segments.length;
         const arc = (Math.PI * 2) / totalSegments;
         
-        // El puntero está fijo en la parte superior del canvas, que corresponde a -PI/2.
         const pointerAngle = -Math.PI / 2;
         
-        // Encontrar el índice del número ganador
-        const winningIndex = segments.findIndex(s => s.number === winningNumber);
+        // Encontrar el índice del segmento ganador que coincida con el número Y el color
+        const winningIndex = segments.findIndex(s => s.number === winningNumber && s.color === (winningColor === 'rojo' ? '#e50914' : winningColor === 'negro' ? '#1a1a1a' : '#279038'));
         
         if (winningIndex === -1) {
-            console.error("Número ganador no encontrado en la ruleta.");
+            console.error("Segmento ganador no encontrado en la ruleta.");
             resolve();
             return;
         }
 
-        // Calcular la posición del segmento ganador
         const winningSegmentAngle = winningIndex * arc;
         
-        // Calcular el ángulo final para que el puntero se detenga en el centro del segmento.
         let targetAngle = pointerAngle - (winningSegmentAngle + arc / 2);
         
-        // Asegurarse de que el ángulo final esté en el rango de 0 a 2*PI para consistencia.
         targetAngle = (targetAngle % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
 
-        // Calcular las revoluciones adicionales para un efecto de "giro"
         const revolutions = 5; 
         
-        // **CORRECCIÓN:** Calcular la diferencia de ángulo desde el ángulo de inicio actual hasta el objetivo,
-        // asegurando que siempre sea un valor positivo de 0 a 2*PI, y luego añadir las revoluciones.
         let angleDifference = (targetAngle - (this.ruleta.startAngle % (Math.PI * 2)));
         if (angleDifference < 0) {
             angleDifference += Math.PI * 2;
@@ -233,10 +216,8 @@ export default {
           const elapsed = timestamp - startTime;
           const progress = Math.min(elapsed / duration, 1);
           
-          // Función de easing para una desaceleración suave (easeOutQuad)
           const easedProgress = 1 - (1 - progress) * (1 - progress);
           
-          // Calcular el ángulo de rotación basado en el progreso
           this.ruleta.startAngle = startAngleBeforeSpin + totalAngleToSpin * easedProgress;
           this.drawWheel();
 
@@ -347,8 +328,9 @@ export default {
       try {
         const response = await axios.post('https://localhost:7181/api/ruleta/spin', apuestaData);
         const numeroGanador = response.data.numeroGanador;
+        const colorGanador = response.data.colorGanador;
 
-        await this.spinToNumber(numeroGanador, 7000); // 7000 ms = 7 segundos
+        await this.spinToNumber(numeroGanador, colorGanador, 7000); // 7000 ms = 7 segundos
         
         this.resultado = response.data;
         this.jugador.saldo = response.data.saldoActual;
@@ -401,7 +383,7 @@ export default {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-width: 350px; /* Evita que la ruleta se haga demasiado pequeña */
+  min-width: 500px;
 }
 .contenido-seccion {
   flex: 1;
@@ -420,7 +402,6 @@ input, button {
   padding: 8px;
   border-radius: 5px;
   border: 1px solid #ccc;
-  /* width: 100%; */
   box-sizing: border-box;
 }
 button {
@@ -475,8 +456,8 @@ button:disabled {
 }
 .wheel-container {
   position: relative;
-  width: 300px;
-  height: 300px;
+  width: 500px;
+  height: 500px;
   border-radius: 50%;
   overflow: hidden;
   box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
