@@ -34,11 +34,22 @@
       <div v-if="resultado" class="resultado">
         <p>Número ganador: <span class="numero-ganador">{{ resultado.numeroGanador }}</span></p>
         <p>Color ganador: <span :class="resultado.colorGanador">{{ resultado.colorGanador }}</span></p>
-        
-        <p v-if="resultado.ganancia > 0" class="ganaste">¡Ganaste ${{ resultado.ganancia - montoApuesta }}!</p>
+        <p>Paridad ganadora: <span :class="resultado.paridadGanadora">{{ resultado.paridadGanadora }}</span></p>
+
+        <p v-if="resultado.ganancia > 0" class="ganaste">
+            <span v-if="apuesta.color && !apuesta.paridad && !apuesta.numero">
+                ¡Ganaste ${{ resultado.ganancia - montoApuesta }} apostando al color!
+            </span>
+            <span v-else-if="apuesta.color && apuesta.paridad">
+                ¡Ganaste ${{ resultado.ganancia - montoApuesta }} apostando a {{ apuesta.paridad }} {{ apuesta.color }}!
+            </span>
+            <span v-else-if="apuesta.numero">
+                ¡Ganaste ${{ resultado.ganancia - montoApuesta }} apostando al número!
+            </span>
+        </p>
         <p v-else class="perdiste">Perdiste la apuesta.</p>
         <p>Tu nuevo saldo: ${{ resultado.saldoActual }}</p>
-      </div>
+    </div>
 
       <button @click="guardarPartida" class="guardar-btn">Guardar partida</button>
     </div>
@@ -79,18 +90,37 @@ export default {
       this.apuesta = { color: null, numero: null, paridad: null };
     },
     apostarPor(tipo, valor) {
-      // Reinicia las demás apuestas
-      this.apuesta = { color: null, numero: null, paridad: null };
-      
-      // Asigna el valor a la apuesta seleccionada
-      if (tipo === 'color') {
-        this.apuesta.color = valor;
-      } else if (tipo === 'paridad') {
-        this.apuesta.paridad = valor;
-      } else if (tipo === 'numero') {
-        this.apuesta.numero = valor;
+      // Si el usuario hace clic en el mismo botón, lo deselecciona
+      if ((tipo === 'color' && this.apuesta.color === valor) ||
+          (tipo === 'paridad' && this.apuesta.paridad === valor) ||
+          (tipo === 'numero' && this.apuesta.numero === valor)) {
+          
+          if (tipo === 'color') this.apuesta.color = null;
+          else if (tipo === 'paridad') this.apuesta.paridad = null;
+          else if (tipo === 'numero') this.apuesta.numero = null;
+      } else {
+          // Reinicia solo la categoría que no corresponde a la nueva selección
+          // Si el usuario selecciona un número, se reinicia color y paridad.
+          if (tipo === 'numero') {
+              this.apuesta.color = null;
+              this.apuesta.paridad = null;
+          } 
+          // Si el usuario selecciona un color o paridad, se reinicia el número.
+          else {
+              this.apuesta.numero = null;
+          }
+
+          // Asigna el valor a la apuesta seleccionada
+          if (tipo === 'color') {
+              this.apuesta.color = valor;
+          } else if (tipo === 'paridad') {
+              this.apuesta.paridad = valor;
+          } else if (tipo === 'numero') {
+              this.apuesta.numero = valor;
+          }
       }
-    },
+  },
+
     async registrarJugador() {
       try {
         const response = await axios.post('https://localhost:7181/api/jugador/registrar', {

@@ -59,54 +59,52 @@ app.MapPost("/api/ruleta/spin", async (ApuestaDTO apuestaDto, ApplicationDbConte
     // Descontar la apuesta inmediatamente
     jugador.Saldo -= apuestaDto.Cantidad;
 
-    // 2. Generar el n�mero y color ganadores
+    // 2. Generar el número y color ganadores
     Random rand = new Random();
     int numeroGanador = rand.Next(0, 37);
     string colorGanador = (numeroGanador == 0) ? "verde" : ((numeroGanador % 2 == 0) ? "negro" : "rojo");
+    string paridadGanadora = (numeroGanador == 0) ? "N/A" : ((numeroGanador % 2 == 0) ? "par" : "impar");
 
-    // L�gica de ganancia
+    // Lógica de ganancia
     decimal ganancia = 0;
 
-    // Si la apuesta es por color
-    if (!string.IsNullOrEmpty(apuestaDto.ApuestaColor) && apuestaDto.ApuestaColor.ToLower() == colorGanador)
+    // Apuesta 1: Solo por color
+    if (!string.IsNullOrEmpty(apuestaDto.ApuestaColor) && string.IsNullOrEmpty(apuestaDto.ApuestaParidad) && !apuestaDto.ApuestaNumero.HasValue)
     {
-        // Gana la mitad del monto de su apuesta.
-        ganancia = apuestaDto.Cantidad / 2;
-    }
-
-    // Si la apuesta es por pares o impares de un color
-    else if (!string.IsNullOrEmpty(apuestaDto.ApuestaParidad) && !string.IsNullOrEmpty(apuestaDto.ApuestaColor))
-    {
-        bool esPar = (numeroGanador % 2 == 0);
-        string paridadGanadora = esPar ? "par" : "impar";
-        if (apuestaDto.ApuestaParidad.ToLower() == paridadGanadora && apuestaDto.ApuestaColor.ToLower() == colorGanador)
+        if (apuestaDto.ApuestaColor.ToLower() == colorGanador)
         {
-            // Gana un monto igual a la cantidad apostada
-            ganancia = apuestaDto.Cantidad;
+            ganancia = apuestaDto.Cantidad + (apuestaDto.Cantidad / 2);
         }
     }
-
-    // Si la apuesta es a un n�mero y color espec�ficos
+    // Apuesta 2: Paridad y color
+    else if (!string.IsNullOrEmpty(apuestaDto.ApuestaParidad) && !string.IsNullOrEmpty(apuestaDto.ApuestaColor) && !apuestaDto.ApuestaNumero.HasValue)
+    {
+        if (apuestaDto.ApuestaParidad.ToLower() == paridadGanadora && apuestaDto.ApuestaColor.ToLower() == colorGanador)
+        {
+            ganancia = apuestaDto.Cantidad + apuestaDto.Cantidad;
+        }
+    }
+    // Apuesta 3: Número y color
     else if (apuestaDto.ApuestaNumero.HasValue && !string.IsNullOrEmpty(apuestaDto.ApuestaColor))
     {
         if (apuestaDto.ApuestaNumero.Value == numeroGanador && apuestaDto.ApuestaColor.ToLower() == colorGanador)
         {
-            // Gana el triple de la cantidad apostada
-            ganancia = apuestaDto.Cantidad * 3;
+            ganancia = apuestaDto.Cantidad + (apuestaDto.Cantidad * 3);
         }
     }
 
-    // 3. Actualizar el saldo pero no guardar en la base de datos
+    // 3. Actualizar el saldo
     jugador.Saldo += ganancia;
-    //await context.SaveChangesAsync();
+    // await context.SaveChangesAsync();
 
     // 4. Devolver el resultado
     var resultado = new
     {
         NumeroGanador = numeroGanador,
         ColorGanador = colorGanador,
+        ParidadGanadora = paridadGanadora,
         Ganancia = ganancia,
-        SaldoActual = jugador.Saldo // Saldo actualizado temporalmente
+        SaldoActual = jugador.Saldo
     };
     return Results.Ok(resultado);
 })
