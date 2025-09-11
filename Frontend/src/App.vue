@@ -51,6 +51,7 @@
             <p v-if="resultado.paridadGanadora !== 'N/A'">Paridad ganadora: <span :class="resultado.paridadGanadora">{{ resultado.paridadGanadora }}</span></p>
 
             <p v-if="resultado.ganancia > 0" class="ganaste">
+              <!-- La ganancia neta siempre es el total de la ganancia menos el monto de la apuesta original -->
               <span v-if="apuesta.numero !== null && apuesta.color !== null">
                 ¡Ganaste ${{ resultado.ganancia - montoApuesta }} apostando al número {{ apuesta.numero }} y al color {{ apuesta.color }}!
               </span>
@@ -124,14 +125,19 @@ export default {
       this.drawWheel();
     },
     getSegmentosRuleta() {
-      const segments = [
-        { number: 0, color: '#279038', textColor: 'white' }
-      ];
-
-      // Generar 36 segmentos rojos y 36 segmentos negros
-      for (let i = 1; i <= 36; i++) {
-        segments.push({ number: i, color: '#e50914', textColor: 'white' }); // Rojo
-        segments.push({ number: i, color: '#1a1a1a', textColor: 'white' }); // Negro
+      const segments = [];
+      // Generar dos segmentos (rojo y negro) para cada número del 0 al 36
+      for (let i = 0; i <= 36; i++) {
+        segments.push({
+            number: i,
+            color: '#e50914', // Rojo
+            textColor: 'white'
+        });
+        segments.push({
+            number: i,
+            color: '#1a1a1a', // Negro
+            textColor: 'white'
+        });
       }
       return segments;
     },
@@ -158,7 +164,7 @@ export default {
         // Draw the numbers
         ctx.save();
         ctx.fillStyle = segment.textColor;
-        ctx.font = '16px Arial';
+        ctx.font = '12px Arial';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
@@ -184,8 +190,10 @@ export default {
         
         const pointerAngle = -Math.PI / 2;
         
-        // Encontrar el índice del segmento ganador que coincida con el número Y el color
-        const winningIndex = segments.findIndex(s => s.number === winningNumber && s.color === (winningColor === 'rojo' ? '#e50914' : winningColor === 'negro' ? '#1a1a1a' : '#279038'));
+        // Encontrar el índice del segmento ganador que coincida con el número y el color
+        // El color real del backend es 'rojo' o 'negro'
+        const colorHex = winningColor === 'rojo' ? '#e50914' : '#1a1a1a';
+        const winningIndex = segments.findIndex(s => s.number === winningNumber && s.color === colorHex);
         
         if (winningIndex === -1) {
             console.error("Segmento ganador no encontrado en la ruleta.");

@@ -63,24 +63,20 @@ app.MapPost("/api/ruleta/spin", async (ApuestaDTO apuestaDto, ApplicationDbConte
     Random rand = new Random();
     int numeroGanador = rand.Next(0, 37);
 
-    // NUEVA LÓGICA: Generar el color de forma independiente
+    // Lógica para generar el color de forma independiente (solo rojo o negro)
     string colorGanador;
-    int colorAleatorio = rand.Next(0, 101); // Un número entre 0 y 100
-    if (colorAleatorio <= 2) // 3% de probabilidad para el verde
-    {
-        colorGanador = "verde";
-    }
-    else if (colorAleatorio <= 51) // 49% de probabilidad para el rojo
+    int colorAleatorio = rand.Next(0, 2); // 0 para rojo, 1 para negro
+    if (colorAleatorio == 0)
     {
         colorGanador = "rojo";
     }
-    else // 48% de probabilidad para el negro
+    else
     {
         colorGanador = "negro";
     }
-    
-    // La paridad sigue dependiendo del número
-    string paridadGanadora = (numeroGanador == 0) ? "N/A" : ((numeroGanador % 2 == 0) ? "par" : "impar");
+
+    // El 0 es considerado par
+    string paridadGanadora = (numeroGanador % 2 == 0) ? "par" : "impar";
 
     // Lógica de ganancia
     decimal ganancia = 0;
@@ -109,7 +105,7 @@ app.MapPost("/api/ruleta/spin", async (ApuestaDTO apuestaDto, ApplicationDbConte
             ganancia = apuestaDto.Cantidad + (apuestaDto.Cantidad * 3);
         }
     }
-    
+
     // 3. Actualizar el saldo
     jugador.Saldo += ganancia;
     // await context.SaveChangesAsync();
