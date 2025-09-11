@@ -59,10 +59,29 @@ app.MapPost("/api/ruleta/spin", async (ApuestaDTO apuestaDto, ApplicationDbConte
     // Descontar la apuesta inmediatamente
     jugador.Saldo -= apuestaDto.Cantidad;
 
-    // 2. Generar el número y color ganadores
+    // 2. Generar el número y determinar el color y la paridad ganadores
     Random rand = new Random();
     int numeroGanador = rand.Next(0, 37);
-    string colorGanador = (numeroGanador == 0) ? "verde" : ((numeroGanador % 2 == 0) ? "negro" : "rojo");
+
+    // Lógica para determinar el color de una ruleta real
+    string colorGanador;
+    if (numeroGanador == 0)
+    {
+        colorGanador = "verde";
+    }
+    else
+    {
+        int[] numerosRojos = { 1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36 };
+        if (numerosRojos.Contains(numeroGanador))
+        {
+            colorGanador = "rojo";
+        }
+        else
+        {
+            colorGanador = "negro";
+        }
+    }
+
     string paridadGanadora = (numeroGanador == 0) ? "N/A" : ((numeroGanador % 2 == 0) ? "par" : "impar");
 
     // Lógica de ganancia
