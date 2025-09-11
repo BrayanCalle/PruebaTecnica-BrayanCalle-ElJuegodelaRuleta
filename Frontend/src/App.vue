@@ -114,10 +114,8 @@ export default {
     };
   },
   mounted() {
-    // Si ya hay un jugador cargado, inicializa la ruleta al montar el componente
-    if (this.jugador.id) {
-      this.iniciarRuleta();
-    }
+    // Al montar el componente, inicializa la ruleta inmediatamente
+    this.iniciarRuleta();
   },
   methods: {
     iniciarRuleta() {
