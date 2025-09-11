@@ -24,8 +24,8 @@ builder.Services.AddCors(options =>
         builder =>
         {
             builder.WithOrigins("http://localhost:5173") // O la URL de tu frontend
-                   .AllowAnyHeader()
-                   .AllowAnyMethod();
+                    .AllowAnyHeader()
+                    .AllowAnyMethod();
         });
 });
 
@@ -63,25 +63,23 @@ app.MapPost("/api/ruleta/spin", async (ApuestaDTO apuestaDto, ApplicationDbConte
     Random rand = new Random();
     int numeroGanador = rand.Next(0, 37);
 
-    // Lógica para determinar el color de una ruleta real
+    // NUEVA LÓGICA: Generar el color de forma independiente
     string colorGanador;
-    if (numeroGanador == 0)
+    int colorAleatorio = rand.Next(0, 101); // Un número entre 0 y 100
+    if (colorAleatorio <= 2) // 3% de probabilidad para el verde
     {
         colorGanador = "verde";
     }
-    else
+    else if (colorAleatorio <= 51) // 49% de probabilidad para el rojo
     {
-        int[] numerosRojos = { 1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36 };
-        if (numerosRojos.Contains(numeroGanador))
-        {
-            colorGanador = "rojo";
-        }
-        else
-        {
-            colorGanador = "negro";
-        }
+        colorGanador = "rojo";
     }
-
+    else // 48% de probabilidad para el negro
+    {
+        colorGanador = "negro";
+    }
+    
+    // La paridad sigue dependiendo del número
     string paridadGanadora = (numeroGanador == 0) ? "N/A" : ((numeroGanador % 2 == 0) ? "par" : "impar");
 
     // Lógica de ganancia
@@ -111,7 +109,7 @@ app.MapPost("/api/ruleta/spin", async (ApuestaDTO apuestaDto, ApplicationDbConte
             ganancia = apuestaDto.Cantidad + (apuestaDto.Cantidad * 3);
         }
     }
-
+    
     // 3. Actualizar el saldo
     jugador.Saldo += ganancia;
     // await context.SaveChangesAsync();
@@ -204,6 +202,7 @@ app.MapPost("/api/jugador/registrar", async (JugadorRegistroDTO jugadorDto, Appl
     context.Jugadores.Add(nuevoJugador);
     await context.SaveChangesAsync();
 
+    // Ahora sí, se devuelve el nombre y el saldo correctamente
     return Results.Created($"/api/jugador/saldo/{nuevoJugador.Id}", new { Id = nuevoJugador.Id, Nombre = nuevoJugador.Nombre, Saldo = nuevoJugador.Saldo });
 })
 .WithName("RegistrarJugador")
